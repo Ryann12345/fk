@@ -1,11 +1,18 @@
-import pygame
+#Tetromino
 from Constants import *
 import random
 random.seed()
 
-SMALL_BLOCK_SIZE = BLOCKSIZE // 2 + 2
-
+#Each tetromino will be specified by a matrix of ones and zeroes, representing it's shape.
 class Tetromino():
+##    x, y
+##    kind
+##    shape
+##    width
+##    height
+##    anchor
+##    color
+##    orientation
     
     def __init__(self, x, y, kind=None):
         self.kind = random.randint(1, 7)
@@ -13,41 +20,49 @@ class Tetromino():
             self.kind = kind
         
         if self.kind == 1:
+            #Left L shape
             self.shape = [[1, 0, 0],
                      [1, 1, 1]]
             self.width = 3
             self.height = 2
             self.anchor = (1, 1)
         elif self.kind == 2:
+            #Right L shape
             self.shape = [[0, 0, 1],
                      [1, 1, 1]]
             self.width = 3
             self.height = 2
             self.anchor = (1, 1)
         elif self.kind == 3:
+            #Square
             self.shape = [[1, 1],
                      [1, 1]]
             self.width = 2
             self.height = 2
-            self.anchor = (1, 1)
+            self.anchor = (1, 1)#This actually makes it worse for the square. maybe don't use.
         elif self.kind == 4:
+            #Line
             self.shape = [[1, 1, 1, 1]]
             self.width = 4
             self.height = 1
-            self.anchor = (0, 0)
+            self.anchor = (0, 0)#makes sense for line? probably won't use
         elif self.kind == 5:
+            #s shape
             self.shape = [[0, 1, 1],
                      [1, 1, 0]]
             self.width = 3
             self.height = 2
             self.anchor = (1, 1)
         elif self.kind == 6:
+            #z shape
             self.shape = [[1, 1, 0],
                      [0, 1, 1]]
             self.width = 3
             self.height = 2
             self.anchor = (1, 1)
         else:
+            #T shape
+
             self.shape = [[0, 1, 0],
                      [1, 1, 1]]
             self.width = 3
@@ -118,26 +133,16 @@ class Tetromino():
         self.x +=x
 
     def render(self, screen, offX, offY, brightness = 1):
-        for i in range(len(self.shape)):
-            for j in range(len(self.shape[i])):
+        for i in range(len(self.shape)):       #For each row
+            for j in range(len(self.shape[i])):#For each cell in that row
                 if self.shape[i][j] == 1:
                     screen.blit(blocks[self.kind], ((j+self.x +offX)*BLOCKSIZE, (i + self.y +offY)*BLOCKSIZE))
-                    if brightness < 1:
-                        shade = pygame.Surface((BLOCKSIZE, BLOCKSIZE), pygame.SRCALPHA)
-                        shade.fill((0, 0, 0, int(255*(1-brightness))))
-                        screen.blit(shade, ((j + self.x + offX) * BLOCKSIZE, (i + self.y + offY) * BLOCKSIZE))
-    
-    def render_small(self, screen, offX, offY):
-        block_size = SMALL_BLOCK_SIZE
-        
-        center_offset_x = (4 - self.width) * block_size // 2
-        center_offset_y = (3 - self.height) * block_size // 2
-        
-        for i in range(len(self.shape)):
-            for j in range(len(self.shape[i])):
-                if self.shape[i][j] == 1:
-                    x = (offX * BLOCKSIZE) + center_offset_x + j * block_size
-                    y = (offY * BLOCKSIZE) + center_offset_y + i * block_size
-                    
-                    pygame.draw.rect(screen, self.color, (x, y, block_size, block_size))
-                    pygame.draw.rect(screen, PIXEL_BLACK, (x, y, block_size, block_size), 1)
+                    shade = pygame.Surface((BLOCKSIZE, BLOCKSIZE), pygame.SRCALPHA)
+                    try:
+                        shade.fill((0, 0, 0, 255*(1-brightness)))
+                    except(TypeError):
+                        print("INVALID COLOR ARGUEMNT")
+                        print(brightness)
+                    screen.blit(shade, ((j + self.x + offX) * BLOCKSIZE, (i + self.y + offY) * BLOCKSIZE))
+
+
