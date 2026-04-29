@@ -9,109 +9,121 @@ class GameState(Enum):
     PLAYAGAIN = 2
     PAUSED = 3
     EXIT = 4
-    DIFFICULTY = 5
-    LEADERBOARD = 6
-    SETTINGS = 7
-    HOW_TO_PLAY = 8
-    NICKNAME_INPUT = 9
+    HIGHSCORES = 5
+    DIFFICULTY = 6
+    INSTRUCTIONS = 7
+    ENTER_NAME = 8
+    SETTINGS = 9
 
 
 class Difficulty(Enum):
-    EASY = 1
-    NORMAL = 2
-    HARD = 3
-    EXTREME = 4
+    EASY = 0
+    NORMAL = 1
+    HARD = 2
+    LUNATIC = 3
 
 
-DIFFICULTY_CONFIG = {
+DIFFICULTY_NAMES = {
+    Difficulty.EASY: "EASY",
+    Difficulty.NORMAL: "NORMAL",
+    Difficulty.HARD: "HARD",
+    Difficulty.LUNATIC: "LUNATIC"
+}
+
+DIFFICULTY_SETTINGS = {
     Difficulty.EASY: {
-        'name': 'EASY',
-        'start_speed': 1.0,
-        'speed_increase': 0.1,
-        'lock_delay': 1.0,
-        'score_multiplier': 0.8,
-        'level_up_lines': 8
+        "fall_rate": 1.0,
+        "level_multiplier": 0.5,
+        "score_multiplier": 0.7,
+        "lines_per_level": 6,
+        "name": "EASY"
     },
     Difficulty.NORMAL: {
-        'name': 'NORMAL',
-        'start_speed': 1.5,
-        'speed_increase': 0.2,
-        'lock_delay': 0.8,
-        'score_multiplier': 1.0,
-        'level_up_lines': 5
+        "fall_rate": 1.5,
+        "level_multiplier": 1.0,
+        "score_multiplier": 1.0,
+        "lines_per_level": 5,
+        "name": "NORMAL"
     },
     Difficulty.HARD: {
-        'name': 'HARD',
-        'start_speed': 2.5,
-        'speed_increase': 0.3,
-        'lock_delay': 0.6,
-        'score_multiplier': 1.5,
-        'level_up_lines': 5
+        "fall_rate": 2.5,
+        "level_multiplier": 1.5,
+        "score_multiplier": 1.5,
+        "lines_per_level": 4,
+        "name": "HARD"
     },
-    Difficulty.EXTREME: {
-        'name': 'EXTREME',
-        'start_speed': 4.0,
-        'speed_increase': 0.4,
-        'lock_delay': 0.4,
-        'score_multiplier': 2.0,
-        'level_up_lines': 4
+    Difficulty.LUNATIC: {
+        "fall_rate": 4.0,
+        "level_multiplier": 2.0,
+        "score_multiplier": 2.0,
+        "lines_per_level": 3,
+        "name": "LUNATIC"
     }
 }
 
-BOARD_BOARDER = 4
-BLOCKSIZE = 28
+
+BOARD_BOARDER = 8
+BLOCKSIZE = 30
 WIDTH = 10
 HEIGHT = 22
 P_WIDTH = (WIDTH + 14) * BLOCKSIZE
 P_HEIGHT = (HEIGHT + 2) * BLOCKSIZE
 
-PIXEL_BLACK = (10, 10, 15)
-PIXEL_DARK = (30, 30, 40)
-PIXEL_GRAY = (60, 60, 80)
-PIXEL_LIGHT_GRAY = (100, 100, 120)
-PIXEL_WHITE = (240, 240, 255)
+TRANSPARENT = (128, 0, 128)
+shadowColor = 50
 
-PIXEL_CYAN = (0, 200, 255)
-PIXEL_BLUE = (0, 100, 255)
-PIXEL_ORANGE = (255, 150, 0)
-PIXEL_YELLOW = (255, 255, 0)
-PIXEL_GREEN = (0, 255, 100)
-PIXEL_PURPLE = (180, 0, 255)
-PIXEL_RED = (255, 50, 50)
-PIXEL_PINK = (255, 100, 200)
+COLOR_BLACK = (0, 0, 0)
+COLOR_WHITE = (255, 255, 255)
+COLOR_GRAY = (128, 128, 128)
+COLOR_DARK_GRAY = (50, 50, 50)
+COLOR_LIGHT_GRAY = (180, 180, 180)
 
-fuschia = (128, 0, 128)
-shadowColor = 40
+COLOR_CYAN = (0, 255, 255)
+COLOR_YELLOW = (255, 255, 0)
+COLOR_PURPLE = (128, 0, 255)
+COLOR_GREEN = (0, 255, 0)
+COLOR_RED = (255, 0, 0)
+COLOR_BLUE = (0, 0, 255)
+COLOR_ORANGE = (255, 165, 0)
 
-color = [
-    fuschia,
-    PIXEL_CYAN,
-    PIXEL_BLUE,
-    PIXEL_ORANGE,
-    PIXEL_YELLOW,
-    PIXEL_GREEN,
-    PIXEL_PURPLE,
-    PIXEL_RED,
-]
+COLOR_UI_BG = (20, 20, 30)
+COLOR_UI_BORDER = (80, 80, 100)
+COLOR_UI_HIGHLIGHT = (100, 200, 255)
+COLOR_UI_SELECTED = (255, 215, 0)
+COLOR_UI_TEXT = (220, 220, 255)
+COLOR_UI_TEXT_DARK = (150, 150, 180)
+COLOR_UI_GREEN = (80, 200, 80)
+COLOR_UI_RED = (220, 80, 80)
+COLOR_UI_ORANGE = (255, 180, 50)
+
+color = [TRANSPARENT,
+         (0, 0, 255),
+         (0, 255, 0),
+         (0, 255, 255),
+         (255, 0, 0),
+         (255, 0, 255),
+         (255, 255, 0),
+         (255, 255, 255)]
+
 
 blocks = []
 
 for i in range(8):
     blocks.append(pygame.Surface((BLOCKSIZE, BLOCKSIZE)))
     blocks[i].fill(color[i])
-    pygame.draw.rect(blocks[i], PIXEL_BLACK, (0, 0, BLOCKSIZE, BLOCKSIZE), 2)
-    pygame.draw.rect(blocks[i], (50, 50, 70), (2, 2, BLOCKSIZE - 4, BLOCKSIZE - 4), 1)
-
-pygame.draw.rect(blocks[0], (30, 30, 40), (0, 0, BLOCKSIZE, BLOCKSIZE), 1)
-
-blocks.append(pygame.Surface((BLOCKSIZE, BLOCKSIZE)))
-blocks[8].fill((shadowColor, shadowColor, shadowColor + 20))
-pygame.draw.rect(blocks[8], (20, 20, 30), (0, 0, BLOCKSIZE, BLOCKSIZE), 2)
-pygame.draw.rect(blocks[8], (50, 50, 60), (0, 0, BLOCKSIZE, BLOCKSIZE), 1)
+    pygame.draw.rect(blocks[i], COLOR_UI_BG, (2, 2, BLOCKSIZE-4, BLOCKSIZE-4), 1)
+    pygame.draw.line(blocks[i], COLOR_UI_HIGHLIGHT, (2, 2), (BLOCKSIZE-3, 2), 1)
+    pygame.draw.line(blocks[i], COLOR_UI_HIGHLIGHT, (2, 2), (2, BLOCKSIZE-3), 1)
+    pygame.draw.rect(blocks[i], COLOR_DARK_GRAY, (0, 0, BLOCKSIZE, BLOCKSIZE), 1)
 
 blocks.append(pygame.Surface((BLOCKSIZE, BLOCKSIZE)))
-blocks[9].fill(PIXEL_DARK)
-pygame.draw.rect(blocks[9], PIXEL_BLACK, (0, 0, BLOCKSIZE, BLOCKSIZE), 1)
+blocks[8].fill((shadowColor, shadowColor, shadowColor))
+pygame.draw.rect(blocks[8], COLOR_UI_BG, (1, 1, BLOCKSIZE-2, BLOCKSIZE-2), 1)
+pygame.draw.rect(blocks[8], COLOR_DARK_GRAY, (0, 0, BLOCKSIZE, BLOCKSIZE), 1)
+
+blocks.append(pygame.Surface((BLOCKSIZE, BLOCKSIZE)))
+blocks[9].fill(COLOR_UI_BG)
+pygame.draw.rect(blocks[9], COLOR_UI_BORDER, (0, 0, BLOCKSIZE, BLOCKSIZE), 1)
 
 blocks.append(pygame.Surface((BLOCKSIZE, BLOCKSIZE), pygame.SRCALPHA))
 blocks[10].fill((0, 0, 0, 128))
@@ -119,41 +131,43 @@ blocks[10].fill((0, 0, 0, 128))
 blocks.append(pygame.Surface((BLOCKSIZE, BLOCKSIZE), pygame.SRCALPHA))
 blocks[11].fill((255, 255, 255, 90))
 
+blocks.append(pygame.Surface((BLOCKSIZE, BLOCKSIZE)))
+blocks[12].fill(COLOR_UI_HIGHLIGHT)
+pygame.draw.rect(blocks[12], COLOR_UI_BG, (1, 1, BLOCKSIZE-2, BLOCKSIZE-2), 1)
+pygame.draw.rect(blocks[12], COLOR_WHITE, (0, 0, BLOCKSIZE, BLOCKSIZE), 1)
+
 anchors = [(1, 1), (1, 0), (0, 1), (1, 1)]
 lineanchors = [(0, 2), (1, 0), (0, 1), (2, 0)]
 
-button_width = 280
-button_height = 50
-button_margin = 15
 
-SCORE_BASE = {
-    1: 100,
-    2: 300,
-    3: 500,
-    4: 800
+button_width = 220
+button_height = 45
+button_spacing = 15
+button_border = 3
+button_padding = 10
+
+SCORE_SINGLE = 100
+SCORE_DOUBLE = 300
+SCORE_TRIPLE = 500
+SCORE_TETRIS = 800
+SCORE_TSPIN = 1200
+SCORE_TSPIN_MINI = 600
+SCORE_COMBO_BASE = 50
+SCORE_SOFT_DROP = 1
+SCORE_HARD_DROP = 2
+
+MAX_NAME_LENGTH = 10
+LEADERBOARD_SIZE = 10
+
+LEADERBOARD_FILE = "leaderboard.json"
+SETTINGS_FILE = "settings.json"
+
+TETROMINO_NAMES = {
+    1: "J",
+    2: "L",
+    3: "O",
+    4: "I",
+    5: "S",
+    6: "Z",
+    7: "T"
 }
-
-COMBO_BASE = 50
-
-SOUND_EFFECTS = {
-    'move': 'move.wav',
-    'rotate': 'rotate.wav',
-    'drop': 'drop.wav',
-    'clear_1': 'clear1.wav',
-    'clear_2': 'clear2.wav',
-    'clear_3': 'clear3.wav',
-    'clear_4': 'clear4.wav',
-    'gameover': 'gameover.wav',
-    'levelup': 'levelup.wav',
-    'menu_select': 'select.wav',
-    'menu_confirm': 'confirm.wav'
-}
-
-LEADERBOARD_FILE = 'leaderboard.json'
-SETTINGS_FILE = 'settings.json'
-
-MAX_LEADERBOARD_ENTRIES = 10
-MAX_NICKNAME_LENGTH = 8
-
-TETROMINO_PREVIEW_SIZE = 4
-NEXT_PIECES_PREVIEW = 3
