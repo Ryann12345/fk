@@ -3,7 +3,7 @@ from Board import Board
 import pygame
 import InputHandler
 from Constants import *
-from UserProfiles import load_profile, get_settings, get_profile_manager, get_leaderboard, save_all
+from UserProfiles import load_profile, get_settings, get_profile_manager, get_leaderboard, save_all, buttons
 import Menu
 from button import Button, fonts
 from UIElements import TextInputBox
