@@ -1,396 +1,508 @@
 import pygame
 from Constants import *
-from UIComponents import PixelButton, PixelPanel, render_text, render_text_with_shadow, PIXEL_FONTS
-from DataManager import data_manager
-from SoundManager import sound_manager
+from button import Button, ToggleButton, fonts
+from UserProfiles import get_settings, get_leaderboard, save_all, get_profile_manager
 
 
-class MenuSystem:
-    def __init__(self):
-        self.current_submenu = 'main'
-        self.cursor_pos = 0
-        self.previous_state = None
+class MenuScreen:
+    def __init__(self, name, parent=None):
+        self.name = name
+        self.parent = parent
+        self.buttons = []
+        self.labels = []
+        self._selected_index = 0
+        self._initialized = False
+    
+    def initialize(self):
+        pass
+    
+    def update(self, dt):
+        pass
+    
+    def handle_input(self, up=False, down=False, left=False, right=False, 
+                     accept=False, back=False, mouse_pos=None, mouse_clicked=False):
+        button_count = len(self.buttons)
         
-        self._init_main_menu()
-        self._init_difficulty_menu()
-        self._init_leaderboard_menu()
-        self._init_settings_menu()
-        self._init_how_to_play()
+        if mouse_pos:
+            for i, btn in enumerate(self.buttons):
+                if btn.is_hovered(mouse_pos):
+                    self._selected_index = i
+                    break
         
-        self.leaderboard_difficulty = data_manager.settings.default_difficulty
-        self.temp_nickname = list(data_manager.settings.last_nickname.ljust(MAX_NICKNAME_LENGTH))
-        self.nickname_cursor = 0
-    
-    def _init_main_menu(self):
-        self.main_menu_items = [
-            PixelButton(button_width, button_height, 'START GAME', GameState.DIFFICULTY),
-            PixelButton(button_width, button_height, 'LEADERBOARD', GameState.LEADERBOARD),
-            PixelButton(button_width, button_height, 'HOW TO PLAY', GameState.HOW_TO_PLAY),
-            PixelButton(button_width, button_height, 'SETTINGS', GameState.SETTINGS),
-            PixelButton(button_width, button_height, 'EXIT', GameState.EXIT)
-        ]
-        self.main_menu_count = len(self.main_menu_items)
-    
-    def _init_difficulty_menu(self):
-        self.difficulty_items = [
-            PixelButton(button_width, button_height, 'EASY', Difficulty.EASY),
-            PixelButton(button_width, button_height, 'NORMAL', Difficulty.NORMAL),
-            PixelButton(button_width, button_height, 'HARD', Difficulty.HARD),
-            PixelButton(button_width, button_height, 'EXTREME', Difficulty.EXTREME),
-            PixelButton(button_width, button_height, 'BACK', 'back')
-        ]
-        self.difficulty_count = len(self.difficulty_items)
-    
-    def _init_leaderboard_menu(self):
-        self.leaderboard_tabs = [
-            PixelButton(130, 40, 'EASY', Difficulty.EASY, font_key='medium'),
-            PixelButton(130, 40, 'NORMAL', Difficulty.NORMAL, font_key='medium'),
-            PixelButton(130, 40, 'HARD', Difficulty.HARD, font_key='medium'),
-            PixelButton(130, 40, 'EXTREME', Difficulty.EXTREME, font_key='medium')
-        ]
+        if mouse_clicked and mouse_pos:
+            for btn in self.buttons:
+                if btn.is_hovered(mouse_pos):
+                    if hasattr(btn, 'on_click'):
+                        return btn.on_click()
+                    if btn.attribute:
+                        return btn.attribute
+                    if isinstance(btn, ToggleButton):
+                        btn.toggle()
+                        return None
         
-        self.leaderboard_menu_items = [
-            PixelButton(button_width, button_height, 'BACK', 'back')
-        ]
-        self.leaderboard_menu_count = len(self.leaderboard_menu_items)
-    
-    def _init_settings_menu(self):
-        self.settings_items = [
-            PixelButton(button_width, button_height, 'SOUND: ON', 'toggle_sound'),
-            PixelButton(button_width, button_height, 'DEFAULT DIFFICULTY', 'default_diff'),
-            PixelButton(button_width, button_height, 'BACK', 'back')
-        ]
-        self.settings_count = len(self.settings_items)
-        self.default_diff_cursor = list(Difficulty).index(data_manager.settings.default_difficulty)
-    
-    def _init_how_to_play(self):
-        self.how_to_play_items = [
-            PixelButton(button_width, button_height, 'BACK', 'back')
-        ]
-        self.how_to_play_count = len(self.how_to_play_items)
-    
-    def update_settings_buttons(self):
-        sound_status = 'ON' if sound_manager.enabled else 'OFF'
-        self.settings_items[0] = PixelButton(button_width, button_height, f'SOUND: {sound_status}', 'toggle_sound')
-    
-    def move_cursor(self, direction):
-        max_pos = self._get_current_menu_count() - 1
-        new_pos = self.cursor_pos + direction
+        if up and button_count > 0:
+            self._selected_index = (self._selected_index - 1) % button_count
+        elif down and button_count > 0:
+            self._selected_index = (self._selected_index + 1) % button_count
         
-        if new_pos < 0:
-            new_pos = max_pos
-        elif new_pos > max_pos:
-            new_pos = 0
+        for i, btn in enumerate(self.buttons):
+            btn.set_selected(i == self._selected_index)
         
-        if new_pos != self.cursor_pos:
-            sound_manager.play_menu_select()
-            self.cursor_pos = new_pos
-    
-    def move_leaderboard_tab(self, direction):
-        current_idx = list(Difficulty).index(self.leaderboard_difficulty)
-        new_idx = (current_idx + direction) % len(Difficulty)
-        self.leaderboard_difficulty = list(Difficulty)[new_idx]
-        sound_manager.play_menu_select()
-    
-    def _get_current_menu_count(self):
-        if self.current_submenu == 'main':
-            return self.main_menu_count
-        elif self.current_submenu == 'difficulty':
-            return self.difficulty_count
-        elif self.current_submenu == 'leaderboard':
-            return self.leaderboard_menu_count
-        elif self.current_submenu == 'settings':
-            return self.settings_count
-        elif self.current_submenu == 'how_to_play':
-            return self.how_to_play_count
-        elif self.current_submenu == 'default_diff':
-            return len(Difficulty)
-        return 0
-    
-    def _get_current_items(self):
-        if self.current_submenu == 'main':
-            return self.main_menu_items
-        elif self.current_submenu == 'difficulty':
-            return self.difficulty_items
-        elif self.current_submenu == 'leaderboard':
-            return self.leaderboard_menu_items
-        elif self.current_submenu == 'settings':
-            return self.settings_items
-        elif self.current_submenu == 'how_to_play':
-            return self.how_to_play_items
-        elif self.current_submenu == 'default_diff':
-            return []
-        return []
-    
-    def get_selected_action(self):
-        items = self._get_current_items()
-        if 0 <= self.cursor_pos < len(items):
-            return items[self.cursor_pos].action
+        if accept and button_count > 0:
+            selected_btn = self.buttons[self._selected_index]
+            if hasattr(selected_btn, 'on_click'):
+                return selected_btn.on_click()
+            if hasattr(selected_btn, 'difficulty'):
+                return selected_btn
+            if selected_btn.attribute:
+                return selected_btn.attribute
+        
+        if back:
+            return GameState.MENU if self.parent is None else self.parent
+        
         return None
     
-    def enter_submenu(self, submenu_name):
-        self.previous_state = self.current_submenu
-        self.current_submenu = submenu_name
-        self.cursor_pos = 0
-    
-    def go_back(self):
-        if self.current_submenu == 'main':
-            return None
+    def render(self, screen, x, y):
+        for i, label in enumerate(self.labels):
+            label.render(screen, x, y + i * 40)
         
-        if self.current_submenu in ['difficulty', 'leaderboard', 'settings', 'how_to_play', 'default_diff']:
-            self.current_submenu = 'main'
-            self.cursor_pos = 0
-            return GameState.MENU
+        for i, btn in enumerate(self.buttons):
+            btn_x = x
+            btn_y = y + len(self.labels) * 40 + i * (button_height + button_spacing)
+            btn.set_pos(btn_x, btn_y)
+            screen.blit(btn.surface, (btn_x, btn_y))
+
+
+class MainMenu(MenuScreen):
+    def __init__(self):
+        super().__init__("MAIN")
+    
+    def initialize(self):
+        self.buttons = []
         
-        return GameState.MENU
-    
-    def update_nickname(self, char):
-        if char and len(char) == 1 and char.isalnum():
-            if self.nickname_cursor < MAX_NICKNAME_LENGTH:
-                self.temp_nickname[self.nickname_cursor] = char.upper()
-                if self.nickname_cursor < MAX_NICKNAME_LENGTH - 1:
-                    self.nickname_cursor += 1
-    
-    def delete_nickname_char(self):
-        if self.nickname_cursor > 0:
-            self.nickname_cursor -= 1
-            self.temp_nickname[self.nickname_cursor] = ' '
-    
-    def move_nickname_cursor(self, direction):
-        new_cursor = self.nickname_cursor + direction
-        if 0 <= new_cursor < MAX_NICKNAME_LENGTH:
-            self.nickname_cursor = new_cursor
-    
-    def get_final_nickname(self):
-        nickname = ''.join(self.temp_nickname).strip()
-        if not nickname:
-            nickname = 'PLAYER'
-        data_manager.settings.last_nickname = nickname
-        data_manager.save_settings()
-        return nickname
-    
-    def render_title(self, screen):
-        title_text = 'TETRIS'
-        x = P_WIDTH // 2
-        y = 60
+        start_btn = Button(button_width, button_height, "START GAME", GameState.PLAYING)
+        self.buttons.append(start_btn)
         
-        render_text_with_shadow(screen, title_text, x, y, 'title', PIXEL_CYAN, align='center')
+        diff_btn = Button(button_width, button_height, "DIFFICULTY", GameState.DIFFICULTY)
+        self.buttons.append(diff_btn)
         
-        subtitle = 'ARCADE EDITION'
-        render_text(screen, subtitle, x, y + 50, 'medium', PIXEL_LIGHT_GRAY, align='center')
+        score_btn = Button(button_width, button_height, "HIGHSCORES", GameState.HIGHSCORES)
+        self.buttons.append(score_btn)
+        
+        help_btn = Button(button_width, button_height, "HOW TO PLAY", GameState.INSTRUCTIONS)
+        self.buttons.append(help_btn)
+        
+        settings_btn = Button(button_width, button_height, "SETTINGS", GameState.SETTINGS)
+        self.buttons.append(settings_btn)
+        
+        exit_btn = Button(button_width, button_height, "EXIT", GameState.EXIT)
+        self.buttons.append(exit_btn)
+        
+        self._selected_index = 0
+
+
+class DifficultyMenu(MenuScreen):
+    def __init__(self):
+        super().__init__("DIFFICULTY", GameState.MENU)
     
-    def render_menu_items(self, screen, items, start_x, start_y):
-        for i, item in enumerate(items):
-            item.selected = (i == self.cursor_pos)
-            y = start_y + i * (button_height + button_margin)
-            item.render(screen, start_x, y)
+    def initialize(self):
+        self.buttons = []
+        settings = get_settings()
+        
+        for diff in [Difficulty.EASY, Difficulty.NORMAL, Difficulty.HARD, Difficulty.LUNATIC]:
+            name = DIFFICULTY_NAMES[diff]
+            btn = Button(button_width, button_height, name, None)
+            btn.difficulty = diff
+            btn.set_selected(settings.difficulty == diff)
+            self.buttons.append(btn)
+        
+        back_btn = Button(button_width, button_height, "BACK", GameState.MENU)
+        self.buttons.append(back_btn)
+        
+        self._selected_index = 0
     
-    def render_main(self, screen):
-        self.render_title(screen)
+    def handle_input(self, up=False, down=False, left=False, right=False, 
+                     accept=False, back=False, mouse_pos=None, mouse_clicked=False):
+        if mouse_pos:
+            for i, btn in enumerate(self.buttons):
+                if btn.is_hovered(mouse_pos):
+                    self._selected_index = i
+                    break
         
-        start_x = P_WIDTH // 2 - button_width // 2
-        start_y = 180
-        self.render_menu_items(screen, self.main_menu_items, start_x, start_y)
+        if mouse_clicked and mouse_pos:
+            for btn in self.buttons:
+                if btn.is_hovered(mouse_pos):
+                    if hasattr(btn, 'difficulty'):
+                        settings = get_settings()
+                        settings.difficulty = btn.difficulty
+                        for b in self.buttons:
+                            if hasattr(b, 'difficulty'):
+                                b.set_selected(b.difficulty == settings.difficulty)
+                        save_all()
+                        return None
+                    elif btn.attribute:
+                        return btn.attribute
         
-        self._render_version(screen)
+        if up and len(self.buttons) > 0:
+            self._selected_index = (self._selected_index - 1) % len(self.buttons)
+        elif down and len(self.buttons) > 0:
+            self._selected_index = (self._selected_index + 1) % len(self.buttons)
+        
+        for i, btn in enumerate(self.buttons):
+            btn.set_selected(i == self._selected_index)
+        
+        if accept:
+            selected_btn = self.buttons[self._selected_index]
+            if hasattr(selected_btn, 'difficulty'):
+                settings = get_settings()
+                settings.difficulty = selected_btn.difficulty
+                for btn in self.buttons:
+                    if hasattr(btn, 'difficulty'):
+                        btn.set_selected(btn.difficulty == settings.difficulty)
+                save_all()
+                return None
+            elif selected_btn.attribute:
+                return selected_btn.attribute
+        
+        if back:
+            return self.parent
+        
+        return None
+
+
+class HighscoreMenu(MenuScreen):
+    def __init__(self):
+        super().__init__("HIGHSCORES", GameState.MENU)
+        self._current_diff = Difficulty.NORMAL
+        self._entries = []
     
-    def render_difficulty(self, screen):
-        title = 'SELECT DIFFICULTY'
-        render_text_with_shadow(screen, title, P_WIDTH // 2, 80, 'large', PIXEL_WHITE, align='center')
+    def initialize(self):
+        self.buttons = []
+        self._update_entries()
         
-        for i, diff in enumerate(Difficulty):
-            config = DIFFICULTY_CONFIG[diff]
-            y = 140 + i * 70
+        for diff in [Difficulty.EASY, Difficulty.NORMAL, Difficulty.HARD, Difficulty.LUNATIC]:
+            name = DIFFICULTY_NAMES[diff]
+            btn = Button(button_width // 2 - 10, button_height, name, None)
+            btn.difficulty = diff
+            btn.set_selected(diff == self._current_diff)
+            self.buttons.append(btn)
+        
+        back_btn = Button(button_width, button_height, "BACK", GameState.MENU)
+        self.buttons.append(back_btn)
+        
+        self._selected_index = 0
+    
+    def _update_entries(self):
+        leaderboard = get_leaderboard()
+        self._entries = leaderboard.get_by_difficulty(self._current_diff)
+    
+    def handle_input(self, up=False, down=False, left=False, right=False, 
+                     accept=False, back=False, mouse_pos=None, mouse_clicked=False):
+        if mouse_pos:
+            for i, btn in enumerate(self.buttons):
+                if btn.is_hovered(mouse_pos):
+                    self._selected_index = i
+                    break
+        
+        if mouse_clicked and mouse_pos:
+            for btn in self.buttons:
+                if btn.is_hovered(mouse_pos):
+                    if hasattr(btn, 'difficulty'):
+                        self._current_diff = btn.difficulty
+                        for b in self.buttons:
+                            if hasattr(b, 'difficulty'):
+                                b.set_selected(b.difficulty == self._current_diff)
+                        self._update_entries()
+                        return None
+                    elif btn.attribute:
+                        return btn.attribute
+        
+        if up and len(self.buttons) > 0:
+            self._selected_index = (self._selected_index - 1) % len(self.buttons)
+        elif down and len(self.buttons) > 0:
+            self._selected_index = (self._selected_index + 1) % len(self.buttons)
+        
+        for i, btn in enumerate(self.buttons):
+            btn.set_selected(i == self._selected_index)
+        
+        if accept:
+            selected_btn = self.buttons[self._selected_index]
+            if hasattr(selected_btn, 'difficulty'):
+                self._current_diff = selected_btn.difficulty
+                for btn in self.buttons:
+                    if hasattr(btn, 'difficulty'):
+                        btn.set_selected(btn.difficulty == self._current_diff)
+                self._update_entries()
+                return None
+            elif selected_btn.attribute:
+                return selected_btn.attribute
+        
+        if back:
+            return self.parent
+        
+        return None
+    
+    def render(self, screen, x, y):
+        diff_x = x
+        diff_y = y
+        for i, btn in enumerate(self.buttons):
+            if hasattr(btn, 'difficulty'):
+                btn_x = diff_x + i * (button_width // 2)
+                btn_y = diff_y
+                btn.set_pos(btn_x, btn_y)
+                screen.blit(btn.surface, (btn_x, btn_y))
+        
+        table_y = diff_y + button_height + 20
+        
+        header_font = fonts[20]
+        rank_header = header_font.render("#", 1, COLOR_UI_HIGHLIGHT)
+        name_header = header_font.render("NAME", 1, COLOR_UI_HIGHLIGHT)
+        score_header = header_font.render("SCORE", 1, COLOR_UI_HIGHLIGHT)
+        level_header = header_font.render("LV", 1, COLOR_UI_HIGHLIGHT)
+        lines_header = header_font.render("LINES", 1, COLOR_UI_HIGHLIGHT)
+        
+        screen.blit(rank_header, (x, table_y))
+        screen.blit(name_header, (x + 60, table_y))
+        screen.blit(score_header, (x + 220, table_y))
+        screen.blit(level_header, (x + 340, table_y))
+        screen.blit(lines_header, (x + 390, table_y))
+        
+        pygame.draw.line(screen, COLOR_UI_BORDER, 
+                        (x, table_y + 25), (x + 480, table_y + 25), 1)
+        
+        entry_font = fonts[15]
+        for i, entry in enumerate(self._entries[:10]):
+            row_y = table_y + 35 + i * 25
             
-            button = self.difficulty_items[i]
-            button.selected = (i == self.cursor_pos)
-            x = P_WIDTH // 2 - button_width // 2
-            button.render(screen, x, y)
+            rank_color = COLOR_UI_SELECTED if i < 3 else COLOR_UI_TEXT
+            rank_text = entry_font.render(f"{i+1}", 1, rank_color)
+            screen.blit(rank_text, (x + 10, row_y))
             
-            if i == self.cursor_pos:
-                desc_y = y + button_height + 5
-                desc = f'Speed: {config["start_speed"]:.1f}x | Score x{config["score_multiplier"]}'
-                render_text(screen, desc, P_WIDTH // 2, desc_y, 'small', PIXEL_LIGHT_GRAY, align='center')
+            name_text = entry_font.render(entry.name, 1, COLOR_UI_TEXT)
+            screen.blit(name_text, (x + 60, row_y))
+            
+            score_text = entry_font.render(f"{entry.score:,}", 1, COLOR_UI_HIGHLIGHT)
+            screen.blit(score_text, (x + 220, row_y))
+            
+            level_text = entry_font.render(f"{entry.level}", 1, COLOR_UI_TEXT_DARK)
+            screen.blit(level_text, (x + 340, row_y))
+            
+            lines_text = entry_font.render(f"{entry.lines}", 1, COLOR_UI_TEXT_DARK)
+            screen.blit(lines_text, (x + 390, row_y))
         
-        back_button = self.difficulty_items[-1]
-        back_button.selected = (self.cursor_pos == self.difficulty_count - 1)
-        back_x = P_WIDTH // 2 - button_width // 2
-        back_y = 140 + (len(Difficulty)) * 70
-        back_button.render(screen, back_x, back_y)
+        if not self._entries:
+            no_scores = entry_font.render("NO SCORES YET", 1, COLOR_UI_TEXT_DARK)
+            screen.blit(no_scores, (x + 150, table_y + 60))
+        
+        for btn in self.buttons:
+            if not hasattr(btn, 'difficulty'):
+                btn_x = x + button_width // 2
+                btn_y = diff_y + 350
+                btn.set_pos(btn_x, btn_y)
+                screen.blit(btn.surface, (btn_x, btn_y))
+
+
+class InstructionsMenu(MenuScreen):
+    def __init__(self):
+        super().__init__("INSTRUCTIONS", GameState.MENU)
     
-    def render_leaderboard(self, screen):
-        title = 'LEADERBOARD'
-        render_text_with_shadow(screen, title, P_WIDTH // 2, 50, 'large', PIXEL_WHITE, align='center')
+    def initialize(self):
+        self.buttons = []
         
-        tab_start_x = P_WIDTH // 2 - (130 * 4 + 15 * 3) // 2
-        for i, tab in enumerate(self.leaderboard_tabs):
-            diff = list(Difficulty)[i]
-            tab.selected = (diff == self.leaderboard_difficulty)
-            tab.render(screen, tab_start_x + i * (130 + 15), 100)
+        back_btn = Button(button_width, button_height, "BACK", GameState.MENU)
+        self.buttons.append(back_btn)
         
-        panel = PixelPanel(380, 320)
-        panel.render(screen, P_WIDTH // 2 - 190, 160)
-        
-        leaderboard = data_manager.get_leaderboard(self.leaderboard_difficulty)
-        
-        header_y = 175
-        render_text(screen, 'RANK', P_WIDTH // 2 - 160, header_y, 'medium', PIXEL_CYAN)
-        render_text(screen, 'NAME', P_WIDTH // 2 - 60, header_y, 'medium', PIXEL_CYAN)
-        render_text(screen, 'SCORE', P_WIDTH // 2 + 80, header_y, 'medium', PIXEL_CYAN, align='right')
-        
-        for i, entry in enumerate(leaderboard):
-            y = header_y + 35 + i * 28
-            
-            rank_color = PIXEL_YELLOW if i < 3 else PIXEL_WHITE
-            rank_text = f'{i+1:2d}.'
-            render_text(screen, rank_text, P_WIDTH // 2 - 160, y, 'small', rank_color)
-            
-            name_text = entry.nickname[:MAX_NICKNAME_LENGTH]
-            render_text(screen, name_text, P_WIDTH // 2 - 60, y, 'small', PIXEL_WHITE)
-            
-            score_text = f'{entry.score:8,d}'
-            render_text(screen, score_text, P_WIDTH // 2 + 80, y, 'small', PIXEL_GREEN, align='right')
-        
-        if not leaderboard:
-            render_text(screen, 'NO SCORES YET', P_WIDTH // 2, 280, 'medium', PIXEL_GRAY, align='center')
-        
-        back_button = self.leaderboard_menu_items[0]
-        back_button.selected = (self.cursor_pos == 0)
-        back_x = P_WIDTH // 2 - button_width // 2
-        back_y = 500
-        back_button.render(screen, back_x, back_y)
-        
-        hint = 'LEFT/RIGHT to change difficulty'
-        render_text(screen, hint, P_WIDTH // 2, 560, 'small', PIXEL_GRAY, align='center')
+        self._selected_index = 0
     
-    def render_settings(self, screen):
-        title = 'SETTINGS'
-        render_text_with_shadow(screen, title, P_WIDTH // 2, 80, 'large', PIXEL_WHITE, align='center')
+    def render(self, screen, x, y):
+        title_font = fonts[30]
+        header_font = fonts[20]
+        text_font = fonts[15]
         
-        start_x = P_WIDTH // 2 - button_width // 2
-        start_y = 150
+        title = title_font.render("HOW TO PLAY", 1, COLOR_UI_HIGHLIGHT)
+        screen.blit(title, (x + 50, y))
         
-        self.update_settings_buttons()
-        
-        for i, item in enumerate(self.settings_items):
-            item.selected = (i == self.cursor_pos)
-            y = start_y + i * (button_height + button_margin)
-            item.render(screen, start_x, y)
-        
-        if self.current_submenu == 'default_diff':
-            self._render_default_diff_selector(screen)
-    
-    def _render_default_diff_selector(self, screen):
-        overlay = pygame.Surface((P_WIDTH, P_HEIGHT), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 180))
-        screen.blit(overlay, (0, 0))
-        
-        panel = PixelPanel(300, 250, 'DEFAULT DIFFICULTY')
-        panel.render(screen, P_WIDTH // 2 - 150, P_HEIGHT // 2 - 125)
-        
-        for i, diff in enumerate(Difficulty):
-            config = DIFFICULTY_CONFIG[diff]
-            y = P_HEIGHT // 2 - 70 + i * 45
-            
-            is_selected = (i == self.default_diff_cursor)
-            is_current = (diff == data_manager.settings.default_difficulty)
-            
-            color = PIXEL_CYAN if is_selected else (PIXEL_YELLOW if is_current else PIXEL_WHITE)
-            prefix = '> ' if is_selected else ('* ' if is_current else '  ')
-            
-            render_text(screen, prefix + config['name'], P_WIDTH // 2, y, 'medium', color, align='center')
-        
-        hint = 'ENTER to confirm, ESC to cancel'
-        render_text(screen, hint, P_WIDTH // 2, P_HEIGHT // 2 + 80, 'small', PIXEL_GRAY, align='center')
-    
-    def render_how_to_play(self, screen):
-        title = 'HOW TO PLAY'
-        render_text_with_shadow(screen, title, P_WIDTH // 2, 50, 'large', PIXEL_WHITE, align='center')
-        
-        panel = PixelPanel(420, 380)
-        panel.render(screen, P_WIDTH // 2 - 210, 100)
+        control_y = y + 60
+        control_title = header_font.render("CONTROLS", 1, COLOR_UI_SELECTED)
+        screen.blit(control_title, (x, control_y))
         
         controls = [
-            ('LEFT/RIGHT ARROWS', 'Move piece'),
-            ('UP ARROW / X', 'Rotate clockwise'),
-            ('Z', 'Rotate counter-clockwise'),
-            ('DOWN ARROW', 'Soft drop'),
-            ('SPACE', 'Hard drop'),
-            ('C / RSHIFT', 'Hold/Swap piece'),
-            ('LSHIFT / P', 'Pause game'),
-            ('ESC', 'Return to menu'),
+            ("LEFT / RIGHT", "Move Piece"),
+            ("DOWN", "Soft Drop"),
+            ("SPACE", "Hard Drop"),
+            ("UP / X", "Rotate Clockwise"),
+            ("Z", "Rotate Counter-Clockwise"),
+            ("C / RSHIFT", "Hold / Swap Piece"),
+            ("P / LSHIFT", "Pause Game"),
+            ("Y / ENTER", "Accept"),
+            ("N / BACKSPACE", "Cancel / Back"),
         ]
         
-        start_y = 120
-        for i, (key, action) in enumerate(controls):
-            y = start_y + i * 40
-            
-            render_text(screen, key, P_WIDTH // 2 - 180, y, 'small', PIXEL_CYAN)
-            render_text(screen, action, P_WIDTH // 2 - 20, y, 'small', PIXEL_WHITE)
+        key_x = x
+        desc_x = x + 200
+        for i, (key, desc) in enumerate(controls):
+            row_y = control_y + 40 + i * 22
+            key_text = text_font.render(key, 1, COLOR_UI_HIGHLIGHT)
+            desc_text = text_font.render(desc, 1, COLOR_UI_TEXT)
+            screen.blit(key_text, (key_x, row_y))
+            screen.blit(desc_text, (desc_x, row_y))
         
-        scoring_title = 'SCORING'
-        render_text(screen, scoring_title, P_WIDTH // 2, start_y + len(controls) * 40 + 20, 'medium', PIXEL_YELLOW, align='center')
+        scoring_y = control_y + 40 + len(controls) * 22 + 30
+        scoring_title = header_font.render("SCORING", 1, COLOR_UI_SELECTED)
+        screen.blit(scoring_title, (x, scoring_y))
         
         scoring = [
-            ('1 Line', '100 x Level'),
-            ('2 Lines', '300 x Level'),
-            ('3 Lines', '500 x Level'),
-            ('Tetris (4)', '800 x Level'),
-            ('Combo', '+50 x Combo x Level'),
+            ("Single", "100 x Level"),
+            ("Double", "300 x Level"),
+            ("Triple", "500 x Level"),
+            ("Tetris", "800 x Level"),
+            ("T-Spin", "1200 x Level"),
+            ("Combo", "50 x Combo x Level"),
+            ("Soft Drop", "1 per cell"),
+            ("Hard Drop", "2 per cell"),
+            ("Back-to-Back", "+50% bonus"),
         ]
         
-        scoring_y = start_y + len(controls) * 40 + 50
-        for i, (lines, points) in enumerate(scoring):
-            y = scoring_y + i * 25
-            render_text(screen, lines, P_WIDTH // 2 - 150, y, 'small', PIXEL_GREEN)
-            render_text(screen, points, P_WIDTH // 2 + 20, y, 'small', PIXEL_WHITE)
+        for i, (name, score) in enumerate(scoring):
+            row_y = scoring_y + 40 + i * 22
+            name_text = text_font.render(name, 1, COLOR_UI_HIGHLIGHT)
+            score_text = text_font.render(score, 1, COLOR_UI_TEXT)
+            screen.blit(name_text, (key_x, row_y))
+            screen.blit(score_text, (desc_x, row_y))
         
-        back_button = self.how_to_play_items[0]
-        back_button.selected = (self.cursor_pos == 0)
-        back_x = P_WIDTH // 2 - button_width // 2
-        back_y = 500
-        back_button.render(screen, back_x, back_y)
-    
-    def render_nickname_input(self, screen, final_score):
-        overlay = pygame.Surface((P_WIDTH, P_HEIGHT), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 200))
-        screen.blit(overlay, (0, 0))
-        
-        panel = PixelPanel(400, 280, 'NEW HIGH SCORE!')
-        panel.render(screen, P_WIDTH // 2 - 200, P_HEIGHT // 2 - 140)
-        
-        score_text = f'SCORE: {final_score:,}'
-        render_text_with_shadow(screen, score_text, P_WIDTH // 2, P_HEIGHT // 2 - 70, 'large', PIXEL_YELLOW, align='center')
-        
-        name_hint = 'ENTER YOUR NAME:'
-        render_text(screen, name_hint, P_WIDTH // 2, P_HEIGHT // 2 - 20, 'medium', PIXEL_WHITE, align='center')
-        
-        name_box_x = P_WIDTH // 2 - 150
-        name_box_y = P_HEIGHT // 2 + 10
-        name_box_w = 300
-        name_box_h = 50
-        
-        pygame.draw.rect(screen, PIXEL_DARK, (name_box_x, name_box_y, name_box_w, name_box_h))
-        pygame.draw.rect(screen, PIXEL_CYAN, (name_box_x, name_box_y, name_box_w, name_box_h), 3)
-        
-        char_width = name_box_w // MAX_NICKNAME_LENGTH
-        for i in range(MAX_NICKNAME_LENGTH):
-            char_x = name_box_x + i * char_width + char_width // 2
-            
-            if i == self.nickname_cursor:
-                cursor_rect = (name_box_x + i * char_width + 2, name_box_y + 2, char_width - 4, name_box_h - 4)
-                pygame.draw.rect(screen, PIXEL_CYAN, cursor_rect, 2)
-            
-            char = self.temp_nickname[i]
-            if char != ' ':
-                render_text(screen, char, char_x, name_box_y + 10, 'large', PIXEL_WHITE, align='center')
-        
-        hint = 'Type name | LEFT/RIGHT to move | ENTER to confirm'
-        render_text(screen, hint, P_WIDTH // 2, P_HEIGHT // 2 + 80, 'small', PIXEL_GRAY, align='center')
-    
-    def _render_version(self, screen):
-        version = 'v2.0 ARCADE'
-        render_text(screen, version, P_WIDTH - 10, P_HEIGHT - 25, 'small', PIXEL_GRAY, align='right')
+        for btn in self.buttons:
+            btn_x = x
+            btn_y = scoring_y + 40 + len(scoring) * 22 + 30
+            btn.set_pos(btn_x, btn_y)
+            screen.blit(btn.surface, (btn_x, btn_y))
 
 
-menu_system = MenuSystem()
+class SettingsMenu(MenuScreen):
+    def __init__(self):
+        super().__init__("SETTINGS", GameState.MENU)
+    
+    def initialize(self):
+        self.buttons = []
+        settings = get_settings()
+        
+        sound_btn = ToggleButton(button_width, button_height, "SOUND", "ON", "OFF", settings.sound_enabled)
+        self.buttons.append(sound_btn)
+        
+        music_btn = ToggleButton(button_width, button_height, "MUSIC", "ON", "OFF", settings.music_enabled)
+        self.buttons.append(music_btn)
+        
+        name_btn = Button(button_width, button_height, f"NAME: {settings.player_name}", GameState.ENTER_NAME)
+        self.buttons.append(name_btn)
+        
+        back_btn = Button(button_width, button_height, "BACK", GameState.MENU)
+        self.buttons.append(back_btn)
+        
+        self._selected_index = 0
+    
+    def handle_input(self, up=False, down=False, left=False, right=False, 
+                     accept=False, back=False, mouse_pos=None, mouse_clicked=False):
+        if mouse_pos:
+            for i, btn in enumerate(self.buttons):
+                if btn.is_hovered(mouse_pos):
+                    self._selected_index = i
+                    break
+        
+        if mouse_clicked and mouse_pos:
+            for btn in self.buttons:
+                if btn.is_hovered(mouse_pos):
+                    if isinstance(btn, ToggleButton):
+                        btn.toggle()
+                        settings = get_settings()
+                        if btn.label == "SOUND":
+                            settings.sound_enabled = btn.is_on
+                        elif btn.label == "MUSIC":
+                            settings.music_enabled = btn.is_on
+                        save_all()
+                        return None
+                    elif btn.attribute:
+                        return btn.attribute
+        
+        if up and len(self.buttons) > 0:
+            self._selected_index = (self._selected_index - 1) % len(self.buttons)
+        elif down and len(self.buttons) > 0:
+            self._selected_index = (self._selected_index + 1) % len(self.buttons)
+        
+        for i, btn in enumerate(self.buttons):
+            btn.set_selected(i == self._selected_index)
+        
+        if accept:
+            selected_btn = self.buttons[self._selected_index]
+            if isinstance(selected_btn, ToggleButton):
+                selected_btn.toggle()
+                settings = get_settings()
+                if selected_btn.label == "SOUND":
+                    settings.sound_enabled = selected_btn.is_on
+                elif selected_btn.label == "MUSIC":
+                    settings.music_enabled = selected_btn.is_on
+                save_all()
+                return None
+            elif selected_btn.attribute:
+                return selected_btn.attribute
+        
+        if back:
+            return self.parent
+        
+        return None
+
+
+_main_menu = None
+_difficulty_menu = None
+_highscore_menu = None
+_instructions_menu = None
+_settings_menu = None
+
+
+def get_menu(state):
+    global _main_menu, _difficulty_menu, _highscore_menu, _instructions_menu, _settings_menu
+    
+    if state == GameState.MENU:
+        if _main_menu is None:
+            _main_menu = MainMenu()
+        if not _main_menu._initialized:
+            _main_menu.initialize()
+            _main_menu._initialized = True
+        return _main_menu
+    
+    elif state == GameState.DIFFICULTY:
+        if _difficulty_menu is None:
+            _difficulty_menu = DifficultyMenu()
+        if not _difficulty_menu._initialized:
+            _difficulty_menu.initialize()
+            _difficulty_menu._initialized = True
+        return _difficulty_menu
+    
+    elif state == GameState.HIGHSCORES:
+        if _highscore_menu is None:
+            _highscore_menu = HighscoreMenu()
+        if not _highscore_menu._initialized:
+            _highscore_menu.initialize()
+            _highscore_menu._initialized = True
+        return _highscore_menu
+    
+    elif state == GameState.INSTRUCTIONS:
+        if _instructions_menu is None:
+            _instructions_menu = InstructionsMenu()
+        if not _instructions_menu._initialized:
+            _instructions_menu.initialize()
+            _instructions_menu._initialized = True
+        return _instructions_menu
+    
+    elif state == GameState.SETTINGS:
+        if _settings_menu is None:
+            _settings_menu = SettingsMenu()
+        if not _settings_menu._initialized:
+            _settings_menu.initialize()
+            _settings_menu._initialized = True
+        return _settings_menu
+    
+    return None
+
+
+def reinitialize_settings_menu():
+    global _settings_menu
+    _settings_menu = None
