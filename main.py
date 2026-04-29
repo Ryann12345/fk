@@ -60,6 +60,7 @@ sinceYUpdate = 0
 
 mouse_pos = (0, 0)
 mouse_buttons = (False, False, False)
+mouse_clicked = False
 
 name_input = TextInputBox(
     x=P_WIDTH // 2 - 150,
@@ -107,7 +108,9 @@ def NewGame():
     sound_mgr.play_menu_confirm()
 
 def GetEvents():
-    global running, mouse_pos, mouse_buttons
+    global running, mouse_pos, mouse_buttons, mouse_clicked
+    
+    mouse_clicked = False
     
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -121,6 +124,7 @@ def GetEvents():
         
         if event.type == pygame.MOUSEBUTTONUP:
             mouse_buttons = (False, False, False)
+            mouse_clicked = True
         
         if event.type == pygame.KEYDOWN:
             if event.key in buttons[0]:
@@ -408,19 +412,28 @@ def handle_menu_input():
         accept=accept_pressed,
         back=back_pressed,
         mouse_pos=mouse_pos,
-        mouse_buttons=mouse_buttons
+        mouse_clicked=mouse_clicked
     )
     
-    if result is not None and isinstance(result, GameState):
-        if result == GameState.EXIT:
-            sound_mgr.play_menu_back()
-        elif result == GameState.MENU:
-            sound_mgr.play_menu_back()
-        elif result == GameState.PLAYING:
+    if result is not None:
+        if isinstance(result, GameState):
+            if result == GameState.EXIT:
+                sound_mgr.play_menu_back()
+            elif result == GameState.MENU:
+                sound_mgr.play_menu_back()
+            elif result == GameState.PLAYING:
+                sound_mgr.play_menu_confirm()
+            else:
+                sound_mgr.play_menu_confirm()
+            current_state = result
+        elif hasattr(result, 'difficulty'):
+            settings = get_settings()
+            settings.difficulty = result.difficulty
+            for btn in current_menu.buttons:
+                if hasattr(btn, 'difficulty'):
+                    btn.set_selected(btn.difficulty == settings.difficulty)
+            save_all()
             sound_mgr.play_menu_confirm()
-        else:
-            sound_mgr.play_menu_confirm()
-        current_state = result
 
 
 def handle_game_over_input():
@@ -457,7 +470,7 @@ def handle_game_over_input():
             current_state = GameState.MENU
     else:
         for i, btn in enumerate(game_over_buttons):
-            if btn.is_hovered(mouse_pos) and mouse_buttons[0]:
+            if btn.is_hovered(mouse_pos) and mouse_clicked:
                 if btn.attribute == "retry":
                     NewGame()
                 elif btn.attribute == "menu":

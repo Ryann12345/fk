@@ -20,16 +20,25 @@ class MenuScreen:
         pass
     
     def handle_input(self, up=False, down=False, left=False, right=False, 
-                     accept=False, back=False, mouse_pos=None, mouse_buttons=None):
+                     accept=False, back=False, mouse_pos=None, mouse_clicked=False):
         button_count = len(self.buttons)
         
-        if mouse_pos and mouse_buttons is not None:
+        if mouse_pos:
             for i, btn in enumerate(self.buttons):
                 if btn.is_hovered(mouse_pos):
                     self._selected_index = i
-                    if mouse_buttons[0]:
-                        btn.is_clicked(mouse_pos, mouse_buttons)
-            return None
+                    break
+        
+        if mouse_clicked and mouse_pos:
+            for btn in self.buttons:
+                if btn.is_hovered(mouse_pos):
+                    if hasattr(btn, 'on_click'):
+                        return btn.on_click()
+                    if btn.attribute:
+                        return btn.attribute
+                    if isinstance(btn, ToggleButton):
+                        btn.toggle()
+                        return None
         
         if up and button_count > 0:
             self._selected_index = (self._selected_index - 1) % button_count
@@ -43,6 +52,8 @@ class MenuScreen:
             selected_btn = self.buttons[self._selected_index]
             if hasattr(selected_btn, 'on_click'):
                 return selected_btn.on_click()
+            if hasattr(selected_btn, 'difficulty'):
+                return selected_btn
             if selected_btn.attribute:
                 return selected_btn.attribute
         
@@ -111,11 +122,26 @@ class DifficultyMenu(MenuScreen):
         self._selected_index = 0
     
     def handle_input(self, up=False, down=False, left=False, right=False, 
-                     accept=False, back=False, mouse_pos=None, mouse_buttons=None):
-        if mouse_pos and mouse_buttons is not None:
+                     accept=False, back=False, mouse_pos=None, mouse_clicked=False):
+        if mouse_pos:
             for i, btn in enumerate(self.buttons):
                 if btn.is_hovered(mouse_pos):
                     self._selected_index = i
+                    break
+        
+        if mouse_clicked and mouse_pos:
+            for btn in self.buttons:
+                if btn.is_hovered(mouse_pos):
+                    if hasattr(btn, 'difficulty'):
+                        settings = get_settings()
+                        settings.difficulty = btn.difficulty
+                        for b in self.buttons:
+                            if hasattr(b, 'difficulty'):
+                                b.set_selected(b.difficulty == settings.difficulty)
+                        save_all()
+                        return None
+                    elif btn.attribute:
+                        return btn.attribute
         
         if up and len(self.buttons) > 0:
             self._selected_index = (self._selected_index - 1) % len(self.buttons)
@@ -171,11 +197,25 @@ class HighscoreMenu(MenuScreen):
         self._entries = leaderboard.get_by_difficulty(self._current_diff)
     
     def handle_input(self, up=False, down=False, left=False, right=False, 
-                     accept=False, back=False, mouse_pos=None, mouse_buttons=None):
-        if mouse_pos and mouse_buttons is not None:
+                     accept=False, back=False, mouse_pos=None, mouse_clicked=False):
+        if mouse_pos:
             for i, btn in enumerate(self.buttons):
                 if btn.is_hovered(mouse_pos):
                     self._selected_index = i
+                    break
+        
+        if mouse_clicked and mouse_pos:
+            for btn in self.buttons:
+                if btn.is_hovered(mouse_pos):
+                    if hasattr(btn, 'difficulty'):
+                        self._current_diff = btn.difficulty
+                        for b in self.buttons:
+                            if hasattr(b, 'difficulty'):
+                                b.set_selected(b.difficulty == self._current_diff)
+                        self._update_entries()
+                        return None
+                    elif btn.attribute:
+                        return btn.attribute
         
         if up and len(self.buttons) > 0:
             self._selected_index = (self._selected_index - 1) % len(self.buttons)
@@ -360,11 +400,27 @@ class SettingsMenu(MenuScreen):
         self._selected_index = 0
     
     def handle_input(self, up=False, down=False, left=False, right=False, 
-                     accept=False, back=False, mouse_pos=None, mouse_buttons=None):
-        if mouse_pos and mouse_buttons is not None:
+                     accept=False, back=False, mouse_pos=None, mouse_clicked=False):
+        if mouse_pos:
             for i, btn in enumerate(self.buttons):
                 if btn.is_hovered(mouse_pos):
                     self._selected_index = i
+                    break
+        
+        if mouse_clicked and mouse_pos:
+            for btn in self.buttons:
+                if btn.is_hovered(mouse_pos):
+                    if isinstance(btn, ToggleButton):
+                        btn.toggle()
+                        settings = get_settings()
+                        if btn.label == "SOUND":
+                            settings.sound_enabled = btn.is_on
+                        elif btn.label == "MUSIC":
+                            settings.music_enabled = btn.is_on
+                        save_all()
+                        return None
+                    elif btn.attribute:
+                        return btn.attribute
         
         if up and len(self.buttons) > 0:
             self._selected_index = (self._selected_index - 1) % len(self.buttons)
